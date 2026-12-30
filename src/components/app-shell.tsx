@@ -2,23 +2,37 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, BrainCircuit, CircleHelp, LayoutDashboard, ReceiptText, Settings2, Sparkles, UtensilsCrossed, WalletCards } from "lucide-react";
+import {
+  ArrowUpRight,
+  BrainCircuit,
+  CircleHelp,
+  LayoutDashboard,
+  PlusCircle,
+  ReceiptText,
+  Settings2,
+  Sparkles,
+  UtensilsCrossed,
+  WalletCards,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { db, persistStorage, seedDemoData } from "@/lib/db";
+import QuickAdd, { type QuickAddType } from "@/components/quick-add";
 
 const navigation = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Today", icon: LayoutDashboard },
   { href: "/food", label: "Food", icon: UtensilsCrossed },
   { href: "/simulator", label: "Simulator", icon: CircleHelp },
-  { href: "/consult", label: "Consult", icon: BrainCircuit },
+  { href: "/consult", label: "Check", icon: BrainCircuit },
   { href: "/reflect", label: "Reflect", icon: Sparkles },
-  { href: "/history", label: "History", icon: ReceiptText },
+  { href: "/history", label: "Activity", icon: ReceiptText },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [initError, setInitError] = useState("");
+  const [quickAdd, setQuickAdd] = useState<QuickAddType | null>(null);
+
   useEffect(() => {
     async function initialize() {
       try {
@@ -83,14 +97,34 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <nav className="bottom-nav" aria-label="Mobile navigation">
-        {navigation.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={`bottom-nav-link ${pathname === href ? "active" : ""}`}>
-            <Icon size={19} strokeWidth={1.9} />
-            <span>{label}</span>
-          </Link>
-        ))}
+        <Link href="/" className={`bottom-nav-link ${pathname === "/" ? "active" : ""}`}>
+          <LayoutDashboard size={19} strokeWidth={1.9} />
+          <span>Today</span>
+        </Link>
+        <Link href="/food" className={`bottom-nav-link ${pathname === "/food" ? "active" : ""}`}>
+          <UtensilsCrossed size={19} strokeWidth={1.9} />
+          <span>Food</span>
+        </Link>
+        <button
+          type="button"
+          className="bottom-nav-link"
+          onClick={() => setQuickAdd("transaction")}
+          aria-label="Add expense or income"
+        >
+          <PlusCircle size={21} strokeWidth={2} />
+          <span>Add</span>
+        </button>
+        <Link href="/consult" className={`bottom-nav-link ${pathname === "/consult" || pathname === "/simulator" ? "active" : ""}`}>
+          <BrainCircuit size={19} strokeWidth={1.9} />
+          <span>Check</span>
+        </Link>
+        <Link href="/history" className={`bottom-nav-link ${pathname === "/history" || pathname === "/reflect" ? "active" : ""}`}>
+          <ReceiptText size={19} strokeWidth={1.9} />
+          <span>Activity</span>
+        </Link>
       </nav>
       <Link href="/simulator" className="floating-help" aria-label="Open simulator"><ArrowUpRight size={17} /></Link>
+      <QuickAdd type={quickAdd} onClose={() => setQuickAdd(null)} />
     </div>
   );
 }

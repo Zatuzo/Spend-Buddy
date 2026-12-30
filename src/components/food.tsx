@@ -20,8 +20,9 @@ import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { db, type MenuItem, type Personality, type Warung } from "@/lib/db";
 import { formatLocalISO, todayLocalISO } from "@/lib/dates";
 import { computeFinancialHealth } from "@/lib/finance";
-import { formatIDR } from "@/lib/format";
+import { formatCount, formatIDR } from "@/lib/format";
 import { useCurrentDate } from "@/lib/use-current-date";
+import { IDR, PageHeading } from "@/components/ui";
 import type { ScanMenuResponse, ScannedMenuItem } from "@/app/api/scan-menu/route";
 
 type ActiveTab = "scan" | "warungs";
@@ -67,7 +68,7 @@ function getAffordabilityBadge(price: number, safeDailyAllowance: number): { lab
 
 export default function FoodPicker() {
   const today = useCurrentDate();
-  const [activeTab, setActiveTab] = useState<ActiveTab>("scan");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("warungs");
 
   const accounts = useLiveQuery(() => db.accounts.toArray(), [], []);
   const bills = useLiveQuery(() => db.bills.toArray(), [], []);
@@ -300,31 +301,18 @@ export default function FoodPicker() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <UtensilsCrossed className="text-emerald-400" size={22} />
-            Food Picker &amp; Menu Scanner
-          </h1>
-          <p className="text-sm text-zinc-400">
-            Find the best bang for your buck without breaking your daily allowance.
-          </p>
-        </div>
-        <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-300">
-          Safe Daily Allowance: <span className="font-bold">{formatIDR(safeDailyAllowance)}</span>
-        </div>
-      </header>
+      <PageHeading
+        eyebrow="EAT SMART"
+        title="Food Picker & Menu Scanner"
+        description="Find the best value meal without breaking your daily allowance."
+        action={
+          <div className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-300">
+            Safe Daily: <strong><IDR value={safeDailyAllowance} /></strong>
+          </div>
+        }
+      />
 
       <div className="flex gap-2 border-b border-zinc-800 pb-2">
-        <button
-          type="button"
-          onClick={() => setActiveTab("scan")}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-            activeTab === "scan" ? "bg-emerald-500 text-zinc-950" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
-          }`}
-        >
-          Scan Menu (Vision)
-        </button>
         <button
           type="button"
           onClick={() => setActiveTab("warungs")}
@@ -333,6 +321,15 @@ export default function FoodPicker() {
           }`}
         >
           My Warungs ({warungs.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("scan")}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+            activeTab === "scan" ? "bg-emerald-500 text-zinc-950" : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+          }`}
+        >
+          Scan Menu (Vision)
         </button>
       </div>
 
@@ -395,7 +392,7 @@ export default function FoodPicker() {
               <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                    Best Bang for Your Buck
+                    Best Value
                   </span>
                   <span
                     className={`rounded-full px-3 py-0.5 text-xs font-medium ${
@@ -527,6 +524,23 @@ export default function FoodPicker() {
               </button>
             </div>
 
+            <div className="flex flex-wrap gap-2">
+              {[15_000, 25_000, safeDailyAllowance].filter((v, idx, arr) => v > 0 && arr.indexOf(v) === idx).map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => setMaxPriceFilter(chip)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium border transition ${
+                    effectiveMaxPrice === chip
+                      ? "border-emerald-500 bg-emerald-500/20 text-emerald-200"
+                      : "border-zinc-700 bg-zinc-950 text-zinc-300 hover:border-zinc-500"
+                  }`}
+                >
+                  ≤ {formatIDR(chip)}
+                </button>
+              ))}
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="text-xs text-zinc-400 space-y-1">
                 <span>Max price: {formatIDR(effectiveMaxPrice)}</span>
@@ -632,7 +646,7 @@ export default function FoodPicker() {
                         <div className="font-semibold text-white">{warung.name}</div>
                         <div className="text-xs text-zinc-400">
                           {warung.category}
-                          {warung.location ? ` • ${warung.location}` : ""} • {items.length} items
+                          {warung.location ? ` • ${warung.location}` : ""} • {formatCount(items.length, "item")}
                         </div>
                       </div>
                       {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}

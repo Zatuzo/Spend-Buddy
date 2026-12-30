@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { db } from "@/lib/db";
 import type { AccountType } from "@/lib/db";
 import { todayLocalISO } from "@/lib/dates";
+import { MoneyTextInput } from "@/components/ui";
 
 export type QuickAddType = "account" | "bill" | "debt" | "transaction";
 
@@ -24,6 +25,8 @@ export default function QuickAdd({
 }) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [amountDigits, setAmountDigits] = useState("");
+  const [monthlyDigits, setMonthlyDigits] = useState("");
   if (!type) return null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -32,7 +35,8 @@ export default function QuickAdd({
     setSaving(true);
     const data = new FormData(event.currentTarget);
     const name = String(data.get("name") ?? "").trim();
-    const amount = Number(data.get("amount"));
+    const amount = Number(amountDigits);
+    const monthlyPaymentInput = Number(monthlyDigits);
     try {
       if (!name || !Number.isFinite(amount) || amount <= 0) throw new Error("Enter a name and an amount above zero.");
       if (type === "account") {
@@ -46,7 +50,7 @@ export default function QuickAdd({
       } else if (type === "debt") {
         const monthsLeft = Number(data.get("monthsLeft"));
         await db.debts.add({
-          name, totalRemaining: amount, monthlyPayment: Number(data.get("monthlyPayment")) || amount / Math.max(1, monthsLeft),
+          name, totalRemaining: amount, monthlyPayment: monthlyPaymentInput || amount / Math.max(1, monthsLeft),
           dueDay: Number(data.get("dueDay")) || 1, monthsLeft,
         });
       } else {
@@ -76,7 +80,10 @@ export default function QuickAdd({
             <input name="name" placeholder={type === "account" ? "e.g. BCA" : type === "bill" ? "e.g. Internet kos" : type === "debt" ? "e.g. Laptop installment" : "e.g. Lunch"} required autoFocus />
           </label>
           <label>{type === "account" ? "Current balance" : type === "bill" ? "Bill amount" : type === "debt" ? "Remaining balance" : "Amount"}
-            <input name="amount" type="number" min="1" inputMode="numeric" placeholder="250000" required />
+            <div className="money-input">
+              <span>Rp</span>
+              <MoneyTextInput name="amount" value={amountDigits} onValueChange={setAmountDigits} placeholder="250.000" required />
+            </div>
           </label>
           {type === "account" && <label>Account type<select name="accountType"><option value="bank">Bank</option><option value="ewallet">E-wallet</option><option value="cash">Cash</option></select></label>}
           {type === "bill" && <>
@@ -87,7 +94,12 @@ export default function QuickAdd({
             <label>Category<input name="category" placeholder="Utilities" defaultValue="Utilities" /></label>
           </>}
           {type === "debt" && <div className="form-grid">
-            <label>Monthly payment<input name="monthlyPayment" type="number" min="0" placeholder="400000" /></label>
+            <label>Monthly payment
+              <div className="money-input">
+                <span>Rp</span>
+                <MoneyTextInput name="monthlyPayment" value={monthlyDigits} onValueChange={setMonthlyDigits} placeholder="400.000" />
+              </div>
+            </label>
             <label>Months left<input name="monthsLeft" type="number" min="1" defaultValue="6" required /></label>
             <label>Due day<input name="dueDay" type="number" min="1" max="31" defaultValue="15" /></label>
           </div>}

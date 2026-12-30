@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ArrowDownLeft, ArrowUpRight, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
-import { formatIDR, formatShortDate } from "@/lib/format";
+import { formatCount, formatIDR, formatShortDate } from "@/lib/format";
 import { Button, Card, EmptyState, PageHeading } from "@/components/ui";
 import QuickAdd from "@/components/quick-add";
 
@@ -37,8 +37,8 @@ export default function History() {
     <>
       <PageHeading eyebrow="THE LITTLE THINGS ADD UP" title="Money, in motion." description="A clear look at what’s coming in and going out." action={<Button onClick={() => setAdding(true)}><span>+</span> Add transaction</Button>} />
       <div className="history-summary">
-        <Card className="history-total"><span>INCOME IN VIEW</span><strong className="text-green">+{formatIDR(totalIncome)}</strong><small>Across {filtered.filter((item) => item.type === "income").length} entries</small></Card>
-        <Card className="history-total"><span>SPENT IN VIEW</span><strong className="text-rose">−{formatIDR(totalExpenses)}</strong><small>Across {filtered.filter((item) => item.type === "expense").length} entries</small></Card>
+        <Card className="history-total"><span>INCOME IN VIEW</span><strong className="text-green">+{formatIDR(totalIncome)}</strong><small>{formatCount(filtered.filter((item) => item.type === "income").length, "entry", "entries")}</small></Card>
+        <Card className="history-total"><span>SPENT IN VIEW</span><strong className="text-rose">−{formatIDR(totalExpenses)}</strong><small>{formatCount(filtered.filter((item) => item.type === "expense").length, "entry", "entries")}</small></Card>
         <Card className="history-total"><span>NET MOVEMENT</span><strong>{totalIncome - totalExpenses < 0 ? "−" : "+"}{formatIDR(Math.abs(totalIncome - totalExpenses))}</strong><small>For the selected activity</small></Card>
       </div>
       <Card className="history-list-card">

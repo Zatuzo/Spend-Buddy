@@ -14,7 +14,7 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
-import { Button, Card, EmptyState, PageHeading } from "@/components/ui";
+import { Button, Card, EmptyState, IDR, MoneyTextInput, PageHeading } from "@/components/ui";
 import { db } from "@/lib/db";
 import type { Cooldown, Personality } from "@/lib/db";
 import { todayLocalISO } from "@/lib/dates";
@@ -51,7 +51,7 @@ declare global {
 }
 
 const personalityOptions: { value: Personality; label: string; short: string; description: string }[] = [
-  { value: "roast", label: "Strict Roast", short: "Roast", description: "A witty friend guarding your wallet." },
+  { value: "roast", label: "Straight Talk", short: "Direct", description: "A candid friend guarding your wallet." },
   { value: "honest", label: "Honest Friend", short: "Honest", description: "Practical advice, no fluff." },
   { value: "coach", label: "Calm Coach", short: "Coach", description: "Gentle perspective, long-term focus." },
 ];
@@ -101,6 +101,8 @@ export default function Consult() {
   const [now, setNow] = useState(0);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"mixed" | "id-ID" | "en-US">("mixed");
+  const [showSentDrawer, setShowSentDrawer] = useState(false);
   const [speechAvailable, setSpeechAvailable] = useState(false);
   const [recorderAvailable, setRecorderAvailable] = useState(false);
   const [synthesisAvailable, setSynthesisAvailable] = useState(false);
@@ -248,7 +250,7 @@ export default function Consult() {
           const response = await fetch("/api/transcribe", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ audioBase64, mimeType: finalMime }),
+            body: JSON.stringify({ audioBase64, mimeType: finalMime, languageHint: voiceLang }),
           });
           const data = await response.json();
           if (!response.ok) {
@@ -306,7 +308,7 @@ export default function Consult() {
     }
     setError("");
     const recognizer = new Recognition();
-    recognizer.lang = navigator.language || "id-ID";
+    recognizer.lang = voiceLang === "en-US" ? "en-US" : "id-ID";
     recognizer.interimResults = false;
     recognizer.onresult = (event) => {
       const transcript = event.results[0]?.[0]?.transcript?.trim();
@@ -510,37 +512,57 @@ export default function Consult() {
       {error && <div className="notice-error consult-error" role="alert">{error}</div>}
       {notice && <div className="notice-success consult-notice" role="status">{notice}</div>}
 
-      <section className="personality-switcher" aria-label="Choose your money buddy">
-        <div className="personality-switcher-copy"><div className="eyebrow">CHOOSE YOUR MONEY BUDDY</div><p>Pick the voice that feels right today.</p></div>
-        <div className="personality-pills" role="group" aria-label="Consultation personality">
-          {personalityOptions.map((option) => (
-            <button
-              key={option.value}
-              className={`personality-pill ${personality === option.value ? `personality-pill-${option.value} selected` : ""}`}
-              onClick={() => void db.settings.put({ id: "activePersonality", key: "activePersonality", value: option.value }).catch((caught: unknown) => {
-                setError(caught instanceof Error ? caught.message : "Could not save your personality.");
-              })}
-              aria-pressed={personality === option.value}
-            >
-              <span className="personality-pill-label">{option.label}</span>
-              <span className="personality-pill-short">{option.short}</span>
-            </button>
-          ))}
-        </div>
-        <div className="personality-option-hint">{personalityOptions.find((option) => option.value === personality)?.description}</div>
-      </section>
-
       <div className="consult-layout">
         <div className="consult-main-column">
           <Card className="consult-input-card">
             <div className="consult-card-title">
               <div className="consult-mark"><MessageCircle size={18} /></div>
-              <div><div className="eyebrow">PURCHASE CONSULTATION</div><h2>What’s on your mind?</h2></div>
-              <span className="local-summary-mark"><ShieldCheck size={14} /> Local numbers only</span>
+              <div><div className="eyebrow">PURCHASE CHECK</div><h2>What’s on your mind?</h2></div>
+              <button
+                type="button"
+                onClick={() => setShowSentDrawer(true)}
+                className="local-summary-mark cursor-pointer hover:border-emerald-500/50"
+              >
+                <ShieldCheck size={14} /> See what’s sent
+              </button>
             </div>
             <p className="consult-intro">Ask about a purchase, a splurge, or anything you’re hesitating on. This is a judgment-free pause.</p>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-2">
+              <span className="text-[11px] font-semibold text-zinc-400">TONE</span>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Consultation personality">
+                {personalityOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                      personality === option.value
+                        ? "bg-emerald-500 text-zinc-950 font-semibold"
+                        : "bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                    }`}
+                    onClick={() => void db.settings.put({ id: "activePersonality", key: "activePersonality", value: option.value }).catch((caught: unknown) => {
+                      setError(caught instanceof Error ? caught.message : "Could not save your personality.");
+                    })}
+                    aria-pressed={personality === option.value}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <form onSubmit={(event) => void submitConsultation(event)}>
-              <label className="consult-query-label" htmlFor="purchase-query">Tell me what you’re thinking of buying</label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="consult-query-label mb-0" htmlFor="purchase-query">Tell me what you’re thinking of buying</label>
+                <select
+                  aria-label="Voice language"
+                  value={voiceLang}
+                  onChange={(e) => setVoiceLang(e.target.value as "mixed" | "id-ID" | "en-US")}
+                  className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-300"
+                >
+                  <option value="mixed">Indo + Eng</option>
+                  <option value="id-ID">Indonesian</option>
+                  <option value="en-US">English</option>
+                </select>
+              </div>
               <div className="consult-query-wrap">
                 <textarea
                   id="purchase-query"
@@ -566,7 +588,7 @@ export default function Consult() {
               {transcribing && <div className="speech-hint">Transcribing your voice note…</div>}
               <div className="consult-price-and-action">
                 <label className="consult-price-label" htmlFor="purchase-price">Price <span>OPTIONAL</span>
-                  <div className="consult-price-input"><b>Rp</b><input id="purchase-price" type="number" min="1" inputMode="numeric" value={priceText} onChange={(event) => setPriceText(event.target.value)} placeholder="e.g. 250000" /></div>
+                  <div className="consult-price-input"><b>Rp</b><MoneyTextInput id="purchase-price" value={priceText} onValueChange={setPriceText} placeholder="250.000" /></div>
                 </label>
                 <Button className="consult-submit" disabled={busy || loading}>
                   {busy ? <><span className="button-spinner" /> Thinking it through…</> : <><Sparkles size={15} /> Ask Spend Buddy</>}
@@ -576,28 +598,29 @@ export default function Consult() {
             </form>
           </Card>
 
-          {purchaseImpact && <Card className={`impact-preview impact-${purchaseImpact.newStatus}`}>
-            <div className="impact-preview-icon"><Wallet size={16} /></div>
-            <div className="impact-preview-copy">
-              <span>LOCAL MATH PREVIEW</span>
-              <strong>{formatIDR(purchaseImpact.newFreeCash)} free cash after this</strong>
-              <small>{formatIDR(purchaseImpact.newSafeDailyAllowance)} safe daily spend · {purchaseImpact.newStatus.toUpperCase()}</small>
-            </div>
-            {purchaseImpact.opportunityCostDays.length > 0 && <div className="impact-goal-days"><span>GOAL DELAY</span><strong>{purchaseImpact.opportunityCostDays.map((goal) => `${goal.days}d`).join(" · ")}</strong></div>}
-          </Card>}
-
           {consultation && <Card className={`verdict-card verdict-${consultation.verdict}`} aria-live="polite">
             <div className="verdict-topline">
               <span className={`verdict-badge verdict-badge-${consultation.verdict}`}>
                 {consultation.verdict === "buy" ? <Check size={13} /> : <Pause size={13} />}
                 {consultation.verdict === "buy" ? "BUY" : consultation.verdict === "wait" ? "WAIT" : "SKIP"}
               </span>
-              <span className="verdict-personality">{personalityOptions.find((option) => option.value === personality)?.label} says</span>
-              <span className="gemini-note"><Sparkles size={12} /> Gemini · {health.status.toUpperCase()} money picture</span>
+              <span className="verdict-personality">{personalityOptions.find((option) => option.value === personality)?.label}</span>
+              <span className="gemini-note"><Sparkles size={12} /> Gemini · {health.status.toUpperCase()}</span>
             </div>
             <h2>{consultation.headline}</h2>
+            {purchaseImpact && (
+              <div className={`impact-preview impact-${purchaseImpact.newStatus} my-3`}>
+                <div className="impact-preview-icon"><Wallet size={16} /></div>
+                <div className="impact-preview-copy">
+                  <span>MONEY IMPACT</span>
+                  <strong><IDR value={purchaseImpact.newFreeCash} /> free cash after this</strong>
+                  <small>{formatIDR(purchaseImpact.newSafeDailyAllowance)}/day safe spend</small>
+                </div>
+                {purchaseImpact.opportunityCostDays.length > 0 && <div className="impact-goal-days"><span>GOAL DELAY</span><strong>{purchaseImpact.opportunityCostDays.map((goal) => `${goal.days}d`).join(" · ")}</strong></div>}
+              </div>
+            )}
             <p className="verdict-reasoning">{consultation.reasoning}</p>
-            <div className="verdict-alternative"><span>TRY THIS INSTEAD</span><p>{consultation.alternative}</p></div>
+            <div className="verdict-alternative"><span>NEXT STEP</span><p>{consultation.alternative}</p></div>
             <div className="verdict-actions">
               <Button variant="secondary" onClick={() => speakReply(consultation.spokenReply)} disabled={!synthesisAvailable}>
                 <AudioLines size={15} /> Speak reply
@@ -612,6 +635,16 @@ export default function Consult() {
                 <span>Auto-speak replies</span>
               </label>
             </div>
+          </Card>}
+
+          {!consultation && purchaseImpact && <Card className={`impact-preview impact-${purchaseImpact.newStatus}`}>
+            <div className="impact-preview-icon"><Wallet size={16} /></div>
+            <div className="impact-preview-copy">
+              <span>LOCAL MATH PREVIEW</span>
+              <strong><IDR value={purchaseImpact.newFreeCash} /> free cash after this</strong>
+              <small>{formatIDR(purchaseImpact.newSafeDailyAllowance)} safe daily spend · {purchaseImpact.newStatus.toUpperCase()}</small>
+            </div>
+            {purchaseImpact.opportunityCostDays.length > 0 && <div className="impact-goal-days"><span>GOAL DELAY</span><strong>{purchaseImpact.opportunityCostDays.map((goal) => `${goal.days}d`).join(" · ")}</strong></div>}
           </Card>}
         </div>
 
@@ -643,22 +676,57 @@ export default function Consult() {
                       <div className="consult-price-input"><b>Rp</b><input type="number" min="1" inputMode="numeric" value={draftPrice} onChange={(event) => cooldown.id !== undefined && setMissingPrice((current) => ({ ...current, [cooldown.id!]: event.target.value }))} placeholder="Needed to log an expense" /></div>
                     </label>}
                     <div className="cooldown-actions">
-                      <button className="cooldown-bought-button" onClick={() => void markBought(cooldown)}><Check size={13} /> Bought Anyway</button>
-                      <button className="cooldown-saved-button" onClick={() => void markSkipped(cooldown)}><ShieldCheck size={13} /> Saved My Money</button>
+                      <button className="cooldown-bought-button" onClick={() => void markBought(cooldown)}><Check size={13} /> Bought it</button>
+                      <button className="cooldown-saved-button" onClick={() => void markSkipped(cooldown)}><ShieldCheck size={13} /> Skipped it</button>
                     </div>
                   </article>;
                 })}
               </div>
             )}
           </Card>
-          <Card className="saved-money-card">
-            <div className="saved-money-icon"><ShieldCheck size={18} /></div>
-            <div><span>MONEY YOU KEPT</span><strong>{formatIDR(skippedTotal)}</strong><small>{skippedCooldowns.length} thoughtful {skippedCooldowns.length === 1 ? "decision" : "decisions"}</small></div>
-            <div className="saved-spark">✳</div>
-          </Card>
+          {skippedTotal > 0 && (
+            <Card className="saved-money-card">
+              <div className="saved-money-icon"><ShieldCheck size={18} /></div>
+              <div><span>MONEY YOU KEPT</span><strong><IDR value={skippedTotal} /></strong><small>{skippedCooldowns.length} thoughtful {skippedCooldowns.length === 1 ? "decision" : "decisions"}</small></div>
+              <div className="saved-spark">✳</div>
+            </Card>
+          )}
           <div className="consult-local-note"><ShieldCheck size={14} /> Transaction history and account names are never sent to the AI. Only your question text and computed account, bill, debt, and goal totals are shared for this consultation.</div>
         </aside>
       </div>
+
+      {showSentDrawer && (
+        <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowSentDrawer(false); }}>
+          <section className="quick-modal" role="dialog" aria-modal="true" aria-labelledby="sent-payload-title">
+            <div className="modal-heading">
+              <div><div className="eyebrow">PRIVACY PREVIEW</div><h2 id="sent-payload-title">What’s sent to the AI</h2></div>
+              <button className="button button-ghost" onClick={() => setShowSentDrawer(false)}>Close</button>
+            </div>
+            <p className="text-xs text-zinc-400 mb-3">Only this payload is sent to <code>/api/consult</code>. Account names, transaction logs, and goal names never leave your device.</p>
+            <pre className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-[11px] text-zinc-200 overflow-auto max-h-80">
+              {JSON.stringify(
+                {
+                  query: query.trim() || "(your question text)",
+                  personality,
+                  financialSummary: {
+                    totalCash: health.totalCash,
+                    freeCash: health.freeCash,
+                    safeDailyAllowance: health.safeDailyAllowance,
+                    status: health.status,
+                    unpaidBillsTotal: health.unpaidBillsTotal,
+                    monthlyDebtTotal: health.monthlyDebtTotal,
+                    daysUntilNextIncome: health.daysUntilNextIncome,
+                    activeGoalsCount: (goals ?? []).filter((g) => g.targetAmount > g.savedAmount).length,
+                  },
+                  ...(hasPrice && purchaseImpact ? { purchaseImpact } : {}),
+                },
+                null,
+                2,
+              )}
+            </pre>
+          </section>
+        </div>
+      )}
     </>
   );
 }

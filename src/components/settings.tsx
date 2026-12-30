@@ -8,7 +8,7 @@ import type { Personality } from "@/lib/db";
 import { Button, Card, PageHeading } from "@/components/ui";
 
 const personalities: { value: Personality; name: string; description: string; sample: string }[] = [
-  { value: "roast", name: "Strict Roast", description: "Direct, with a little tough love.", sample: "Bestie, the math is mathing. Maybe skip this one." },
+  { value: "roast", name: "Straight Talk", description: "Direct, candid, and protects your wallet.", sample: "Bestie, the math is mathing. Maybe skip this one." },
   { value: "honest", name: "Honest Friend", description: "Warm, candid, and on your side.", sample: "You can do this — just make sure the essentials are covered first." },
   { value: "coach", name: "Calm Coach", description: "Gentle guidance, no judgment.", sample: "Let’s pause and see how this fits your priorities." },
 ];
@@ -26,7 +26,7 @@ export default function Settings() {
     setError("");
     setMessage("");
     if (enabled && !window.confirm("Load demo data? This replaces the data currently saved in this browser.")) return;
-    if (!enabled && !window.confirm("Clear all accounts, bills, debts, goals, transactions, income schedule, cooldowns, saved warungs, menu items, and preferences from this browser?")) return;
+    if (!enabled && !window.confirm("Before clearing, consider exporting a JSON backup.\n\nClear all accounts, bills, debts, goals, transactions, income schedule, cooldowns, saved warungs, menu items, and preferences from this browser?")) return;
     setBusy(true);
     try {
       if (enabled) {

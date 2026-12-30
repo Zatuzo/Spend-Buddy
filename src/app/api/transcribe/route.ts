@@ -51,7 +51,11 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse("Invalid transcription payload.", 400);
   }
 
-  const { audioBase64, mimeType } = body;
+  const { audioBase64, mimeType, languageHint } = body;
+  const hint =
+    languageHint === "id-ID" || languageHint === "en-US" || languageHint === "mixed"
+      ? languageHint
+      : "mixed";
   if (typeof audioBase64 !== "string" || audioBase64.trim().length === 0) {
     return errorResponse("Audio recording is required.", 400);
   }
@@ -87,7 +91,12 @@ export async function POST(request: Request): Promise<Response> {
           parts: [
             { inlineData: { data: base64Data, mimeType: normalizedMime } },
             {
-              text: "Transcribe the spoken purchase question in Indonesian or English verbatim. If no speech is audible, return an empty string.",
+              text:
+                hint === "id-ID"
+                  ? "Transcribe this Indonesian spoken purchase question verbatim. Keep Indonesian slang or English product names natural. If no speech is audible, return an empty string."
+                  : hint === "en-US"
+                    ? "Transcribe this English spoken purchase question verbatim. If no speech is audible, return an empty string."
+                    : "Transcribe this spoken purchase question verbatim in Indonesian, English, or mixed Indonesian-English code-switching. If no speech is audible, return an empty string.",
             },
           ],
         },

@@ -1,5 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import type { HealthStatus } from "@/lib/finance";
+import { formatIDRNumber } from "@/lib/format";
 
 export function PageHeading({
   eyebrow,
@@ -38,7 +40,63 @@ export function Button({
 }
 
 export function StatusBadge({ status, children }: { status: HealthStatus; children?: ReactNode }) {
-  return <span className={`status-badge status-${status}`}><span className="status-dot" />{children ?? (status === "green" ? "On track" : status === "yellow" ? "Take it easy" : "Tight budget")}</span>;
+  const Icon = status === "green" ? CheckCircle2 : status === "yellow" ? AlertTriangle : ShieldAlert;
+  const label = status === "green" ? "Steady" : status === "yellow" ? "Take it easy" : "Needs attention";
+  return (
+    <span className={`status-badge status-${status}`}>
+      <Icon size={12} aria-hidden="true" />
+      {children ?? label}
+    </span>
+  );
+}
+
+export function IDR({ value, className = "" }: { value: number; className?: string }) {
+  const rounded = Math.round(value);
+  return (
+    <span className={`idr-amount ${className}`}>
+      {rounded < 0 ? "−" : ""}
+      <span className="idr-prefix">Rp</span>
+      {formatIDRNumber(rounded)}
+    </span>
+  );
+}
+
+export function MoneyTextInput({
+  id,
+  name,
+  value,
+  onValueChange,
+  placeholder = "250.000",
+  required = false,
+  autoFocus = false,
+}: {
+  id?: string;
+  name?: string;
+  value: string;
+  onValueChange: (rawDigits: string) => void;
+  placeholder?: string;
+  required?: boolean;
+  autoFocus?: boolean;
+}) {
+  const numeric = Number(value);
+  const formatted = value && Number.isFinite(numeric) && numeric > 0 ? Math.round(numeric).toLocaleString("id-ID") : "";
+
+  return (
+    <input
+      id={id}
+      name={name}
+      type="text"
+      inputMode="numeric"
+      value={formatted}
+      placeholder={placeholder}
+      required={required}
+      autoFocus={autoFocus}
+      onChange={(event) => {
+        const digits = event.target.value.replace(/\D/g, "");
+        onValueChange(digits);
+      }}
+    />
+  );
 }
 
 export function ProgressBar({ value, status = "green" }: { value: number; status?: HealthStatus }) {
