@@ -6,12 +6,13 @@ import { useLiveQuery } from "dexie-react-hooks";
 import {
   AudioLines,
   Check,
+  CheckCircle2,
   Clock3,
+  CircleAlert,
   Mic,
   MicOff,
   Pause,
   ShieldCheck,
-  Sparkles,
   Wallet,
   X,
 } from "lucide-react";
@@ -385,7 +386,7 @@ export default function Consult() {
     setError("");
     setNotice("");
     if (!query.trim()) {
-      setError("Tell your money buddy what you’re thinking about buying.");
+      setError("Describe the purchase you’re considering.");
       return;
     }
     if (priceText.trim() && (!Number.isFinite(price) || price <= 0)) {
@@ -397,7 +398,7 @@ export default function Consult() {
       return;
     }
     if (!online) {
-      setError("Ask Buddy needs an internet connection. You can use Quick math offline.");
+      setError("Purchase consultation needs an internet connection. Quick math works offline.");
       return;
     }
 
@@ -523,14 +524,14 @@ export default function Consult() {
         activeHref="/consult"
         items={[
           { href: "/simulator", label: "Quick math" },
-          { href: "/consult", label: "Ask Buddy" },
+          { href: "/consult", label: "Purchase check" },
         ]}
       />
-      <h1 className="text-2xl font-bold tracking-tight text-white mb-3">Ask Buddy</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-white mb-3">Purchase check</h1>
 
       {error && (
         <div className="notice-error space-y-2" role="alert">
-          <p>{error}</p>
+          <p className="my-0 flex items-start gap-2"><CircleAlert size={17} className="mt-0.5 shrink-0" />{error}</p>
           <div className="flex flex-wrap gap-2">
             {online && (
               <button
@@ -550,7 +551,7 @@ export default function Consult() {
           </div>
         </div>
       )}
-      {notice && <div className="notice-success" role="status" aria-live="polite">{notice}</div>}
+      {notice && <div className="notice-success flex items-center gap-2" role="status" aria-live="polite"><CheckCircle2 size={16} />{notice}</div>}
 
       <div className="consult-layout">
         <div className="consult-main-column">
@@ -611,8 +612,7 @@ export default function Consult() {
                 </div>
               ) : (
                 <Button className="w-full min-h-[46px] text-sm font-bold" disabled={loading || !online}>
-                  <Sparkles size={16} />
-                  {online ? "Ask Spend Buddy" : "Needs internet"}
+                  {online ? "Get a second opinion" : "Needs internet"}
                 </Button>
               )}
 
@@ -675,7 +675,7 @@ export default function Consult() {
 
               {purchaseImpact && (
                 <div className={`impact-preview impact-${purchaseImpact.newStatus}`}>
-                  <div className="impact-preview-icon"><Wallet size={16} /></div>
+                  <Wallet size={17} className="impact-preview-icon" aria-hidden="true" />
                   <div className="impact-preview-copy">
                     <span className="text-xs text-zinc-300">Money impact</span>
                     <strong className="text-sm"><IDR value={purchaseImpact.newFreeCash} /> free cash after</strong>
@@ -718,7 +718,7 @@ export default function Consult() {
 
           {!consultation && purchaseImpact && (
             <Card className={`impact-preview impact-${purchaseImpact.newStatus}`}>
-              <div className="impact-preview-icon"><Wallet size={16} /></div>
+              <Wallet size={17} className="impact-preview-icon" aria-hidden="true" />
               <div className="impact-preview-copy">
                 <span className="text-xs text-zinc-300">Local math preview</span>
                 <strong className="text-sm"><IDR value={purchaseImpact.newFreeCash} /> free cash after</strong>
@@ -801,7 +801,6 @@ export default function Consult() {
 
           {skippedTotal > 0 && (
             <Card className="saved-money-card">
-              <div className="saved-money-icon"><ShieldCheck size={18} /></div>
               <div>
                 <span>Money kept</span>
                 <strong><IDR value={skippedTotal} /></strong>

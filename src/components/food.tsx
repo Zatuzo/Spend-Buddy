@@ -6,16 +6,17 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  CircleAlert,
   Heart,
   Home,
   Plus,
   RefreshCw,
   Save,
-  Sparkles,
   Trash2,
   Volume2,
   WifiOff,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { db, type MenuItem, type Personality, type Warung } from "@/lib/db";
@@ -59,14 +60,14 @@ function compressImageToJpeg(file: File, maxWidth = 1280, quality = 0.75): Promi
   });
 }
 
-function getAffordabilityBadge(price: number, safeDailyAllowance: number): { label: string; className: string } {
+function getAffordabilityBadge(price: number, safeDailyAllowance: number): { label: string; className: string; icon: LucideIcon } {
   if (safeDailyAllowance <= 0 || price > safeDailyAllowance) {
-    return { label: "Over daily budget", className: "bg-rose-500/15 text-rose-300 border border-rose-500/30" };
+    return { label: "Over daily budget", className: "bg-rose-500/15 text-rose-300 border border-rose-500/30", icon: CircleAlert };
   }
   if (price <= safeDailyAllowance * 0.5) {
-    return { label: "Great fit", className: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30" };
+    return { label: "Great fit", className: "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30", icon: Check };
   }
-  return { label: "Tight fit", className: "bg-amber-500/15 text-amber-300 border border-amber-500/30" };
+  return { label: "Tight fit", className: "bg-amber-500/15 text-amber-300 border border-amber-500/30", icon: CircleAlert };
 }
 
 export default function FoodPicker() {
@@ -348,6 +349,10 @@ export default function FoodPicker() {
     { key: "daily", label: "Daily limit" },
     { key: "custom", label: "Custom" },
   ];
+  const bestPickAffordability = scanResult
+    ? getAffordabilityBadge(scanResult.bestPick.price, safeDailyAllowance)
+    : null;
+  const BestPickAffordabilityIcon = bestPickAffordability?.icon;
 
   return (
     <div className="space-y-4">
@@ -407,7 +412,6 @@ export default function FoodPicker() {
               <input
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={handleImageChange}
                 className="hidden"
               />
@@ -442,7 +446,7 @@ export default function FoodPicker() {
                     disabled={!online}
                     className="button button-primary w-full min-h-[46px] text-sm font-bold"
                   >
-                    <Sparkles size={16} />
+                    <Camera size={16} />
                     {online ? "Scan & Pick Best Value" : "Needs internet"}
                   </button>
                 )}
@@ -451,7 +455,7 @@ export default function FoodPicker() {
 
             {scanError && (
               <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200 space-y-2">
-                <p>{scanError}</p>
+                <p className="flex items-start gap-2"><CircleAlert size={17} className="mt-0.5 shrink-0" aria-hidden="true" />{scanError}</p>
                 <div className="flex flex-wrap gap-2">
                   {previewUrl && online && (
                     <button
@@ -478,15 +482,17 @@ export default function FoodPicker() {
             <div className="space-y-4">
               <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                    <Check size={14} aria-hidden="true" />
                     Best Value
                   </span>
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-medium ${
-                      getAffordabilityBadge(scanResult.bestPick.price, safeDailyAllowance).className
+                    className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${
+                      bestPickAffordability?.className
                     }`}
                   >
-                    {getAffordabilityBadge(scanResult.bestPick.price, safeDailyAllowance).label}
+                    {BestPickAffordabilityIcon && <BestPickAffordabilityIcon size={14} aria-hidden="true" />}
+                    {bestPickAffordability?.label}
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-4">
@@ -518,7 +524,7 @@ export default function FoodPicker() {
               </div>
 
               <div className="rounded-xl border border-zinc-800 bg-[#14171d] p-4 flex items-start gap-3">
-                <Home className="text-amber-400 shrink-0 mt-0.5" size={18} />
+                <Home className="text-zinc-300 shrink-0 mt-0.5" size={18} />
                 <div className="text-sm">
                   <div className="font-semibold text-zinc-200">Eat at Home Alternative</div>
                   <p className="text-zinc-300 mt-0.5">{scanResult.eatAtHomeAlternative}</p>
@@ -551,7 +557,7 @@ export default function FoodPicker() {
                   {editableItems.map((item, idx) => (
                     <div
                       key={`${idx}-${item.valueScore}`}
-                      className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 space-y-2"
+                      className="scan-edit-row space-y-2"
                     >
                       <input
                         type="text"
@@ -658,7 +664,7 @@ export default function FoodPicker() {
             </button>
 
             {pickedMeal && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2.5">
+              <div className="picked-meal-result space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-emerald-300">
@@ -735,11 +741,11 @@ export default function FoodPicker() {
                     </button>
 
                     {isExpanded && (
-                      <div className="border-t border-zinc-800 bg-zinc-950/50 p-4 space-y-2.5">
+                      <div className="border-t border-zinc-800 p-4 space-y-2.5">
                         {items.map((item) => (
                           <div
                             key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2"
+                            className="warung-menu-row flex flex-wrap items-center justify-between gap-2 px-1 py-2"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-sm font-medium text-white">{item.name}</div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDownLeft, ArrowUpRight, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CheckCircle2, CircleAlert, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { db, type Transaction } from "@/lib/db";
 import { formatIDR, formatShortDate } from "@/lib/format";
 import { Button, Card, RouteSwitch } from "@/components/ui";
@@ -123,7 +123,7 @@ export default function History() {
         ]}
       />
       <header className="activity-page-heading"><h1>Activity</h1></header>
-      {notice && <div className="notice-success" role="status">{notice}</div>}
+      {notice && <div className="notice-success flex items-center gap-2" role="status"><CheckCircle2 size={16} />{notice}</div>}
 
       <Card className="history-summary-card">
         <div className="history-total">
@@ -181,7 +181,7 @@ export default function History() {
           )}
         </div>
 
-        {error && !detailsOpen && <p className="form-error inline-error" role="alert">{error}</p>}
+        {error && !detailsOpen && <p className="form-error inline-error flex items-start gap-2" role="alert"><CircleAlert size={16} className="mt-0.5 shrink-0" />{error}</p>}
         {transactions === undefined ? (
           <div className="activity-skeleton" role="status" aria-label="Loading transaction history">
             <span className="skeleton-bar skeleton-heading" />
@@ -233,7 +233,7 @@ export default function History() {
             ))}
           </div>
         )}
-        <div className="local-data-foot"><span className="live-dot" /> Stored only in your browser’s IndexedDB</div>
+        <div className="local-data-foot">Stored only in your browser’s IndexedDB</div>
       </Card>
 
       <dialog
@@ -308,10 +308,10 @@ export default function History() {
               <div><dt>Date</dt><dd>{formatGroupDate(selectedTransaction.date)}</dd></div>
               {selectedTransaction.note && <div><dt>Note</dt><dd>{selectedTransaction.note}</dd></div>}
             </dl>
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && <p className="form-error flex items-start gap-2" role="alert"><CircleAlert size={16} className="mt-0.5 shrink-0" />{error}</p>}
             {confirmDelete ? (
               <div className="delete-confirmation">
-                <p role="alert">Delete this transaction? This can’t be undone.</p>
+                <p className="flex items-center gap-2" role="alert"><CircleAlert size={16} />Delete this transaction? This can’t be undone.</p>
                 <div className="activity-sheet-actions">
                   <Button type="button" variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep transaction</Button>
                   <Button type="button" variant="danger" disabled={deleting} onClick={() => void removeTransaction()}>

@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   BrainCircuit,
+  CalendarDays,
+  CircleAlert,
   CircleHelp,
   LayoutDashboard,
   PlusCircle,
   ReceiptText,
   Settings2,
-  Sparkles,
   UtensilsCrossed,
   WalletCards,
 } from "lucide-react";
@@ -23,7 +24,7 @@ const navigation = [
   { href: "/food", label: "Food", icon: UtensilsCrossed },
   { href: "/simulator", label: "Simulator", icon: CircleHelp },
   { href: "/consult", label: "Check", icon: BrainCircuit },
-  { href: "/reflect", label: "Reflect", icon: Sparkles },
+  { href: "/reflect", label: "Reflect", icon: CalendarDays },
   { href: "/history", label: "Activity", icon: ReceiptText },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
@@ -68,18 +69,17 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span className="brand-mark"><WalletCards size={20} /></span>
           <span>spend<span className="brand-light">buddy</span></span>
         </Link>
-        <div className="workspace-label">YOUR MONEY, IN FOCUS</div>
+        <div className="workspace-label">PERSONAL FINANCE</div>
         <nav className="side-nav" aria-label="Main navigation">
           {navigation.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} className={`nav-link ${pathname === href ? "active" : ""}`}>
               <Icon size={18} strokeWidth={1.8} />
               <span>{label}</span>
-              {pathname === href && <span className="nav-indicator" />}
             </Link>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="local-note"><span className="live-dot" />Your data stays on this device</div>
+          <div className="local-note">Your data stays on this device</div>
           <div className="sidebar-version">SPEND BUDDY <span>v1.0</span></div>
         </div>
       </aside>
@@ -87,13 +87,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="app-main">
         <header className="topbar">
           <div className="mobile-brand"><span className="brand-mark"><WalletCards size={18} /></span> spend<span className="brand-light">buddy</span></div>
-          <div className="topbar-location"><span className="live-dot" /> LOCAL MODE</div>
+          <div className="topbar-location">Stored on this device</div>
           <Link href="/settings" className="avatar-link" aria-label="Open settings">
             <span className="avatar-badge" aria-hidden="true">Z</span>
           </Link>
         </header>
         <main className="page-content">
-          {initError && <div className="notice-error" role="alert">Local data could not be initialized: {initError}</div>}
+          {initError && <div className="notice-error flex items-start gap-2" role="alert"><CircleAlert size={17} className="mt-0.5 shrink-0" />Local data could not be initialized: {initError}</div>}
           {children}
         </main>
       </div>

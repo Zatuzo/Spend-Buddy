@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { CheckCircle2, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, ShieldCheck, TrendingDown, TrendingUp, Volume2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { db, type Personality } from "@/lib/db";
 import { computeFinancialHealth, computeWeeklySummary } from "@/lib/finance";
@@ -238,9 +238,7 @@ export default function ReflectView() {
                 {weekly.recurringTriggers.length === 0 ? (
                   <p className="reflect-empty-copy">No recurring patterns detected yet.</p>
                 ) : (
-                  <div className="reflect-pattern-pills">
-                    {weekly.recurringTriggers.map((trigger) => <span key={trigger}>{trigger}</span>)}
-                  </div>
+                  <p className="reflect-pattern-list">{weekly.recurringTriggers.join(", ")}</p>
                 )}
               </div>
             </Card>
@@ -249,8 +247,8 @@ export default function ReflectView() {
           <Card className="reflect-ai-card">
             <div className="reflect-ai-heading">
               <div>
-                <h2><Sparkles size={18} aria-hidden="true" /> Weekly reflection</h2>
-                <p>Only aggregated category totals and counts are sent—never raw transaction titles or account names.</p>
+                <h2>Weekly reflection</h2>
+                <p>Only category totals and counts are sent. Transaction titles and account names stay on this device.</p>
               </div>
               <div className="reflect-tone-options" role="group" aria-label="Reflection tone">
                 {personalityOptions.map((option) => (
@@ -282,14 +280,13 @@ export default function ReflectView() {
                   onClick={() => void handleGenerateReflection()}
                   disabled={!online}
                 >
-                  <Sparkles size={16} />
                   {online ? (errorMessage ? "Try again" : "Generate reflection") : "Needs internet"}
                 </Button>
               )}
             </div>
             {!online && <p className="reflect-offline-note" role="status">AI reflections need internet. Your local summary still works offline.</p>}
-            {errorMessage && <p className="notice-error" role="alert">{errorMessage}</p>}
-            {statusMessage && <p className="reflect-status-message" role="status">{statusMessage}</p>}
+            {errorMessage && <p className="notice-error flex items-start gap-2" role="alert"><CircleAlert size={17} className="mt-0.5 shrink-0" />{errorMessage}</p>}
+            {statusMessage && <p className="reflect-status-message flex items-center gap-2" role="status"><CheckCircle2 size={16} />{statusMessage}</p>}
 
             {reflection && (
               <div className="reflect-result" aria-live="polite">

@@ -4,8 +4,8 @@ import AppShell from "@/components/app-shell";
 import PwaRegister from "@/components/pwa-register";
 
 export const metadata: Metadata = {
-  title: "Spend Buddy — your money, in focus",
-  description: "A thoughtful, local-first money companion.",
+  title: "Spend Buddy, personal finance",
+  description: "Local-first personal finance for everyday spending.",
   applicationName: "Spend Buddy",
   manifest: "/manifest.webmanifest",
   icons: {

@@ -52,8 +52,8 @@ export default function Simulator() {
 
       {loading ? (
         <div className="space-y-3" aria-busy="true">
-          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
-          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
+          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800" />
+          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800" />
         </div>
       ) : (
         <div className="space-y-4">
@@ -126,7 +126,7 @@ export default function Simulator() {
                 </div>
 
                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 min-w-0">
+                  <div className="comparison-block min-w-0">
                     <div className="text-xs text-zinc-400">Before</div>
                     <div className="text-base font-bold text-white mt-1 idr-amount">
                       <IDR value={health.freeCash} />
@@ -138,7 +138,7 @@ export default function Simulator() {
                     <ArrowRight size={16} />
                   </div>
 
-                  <div className={`rounded-xl border p-3 min-w-0 after-${purchase.newStatus}`}>
+                  <div className={`comparison-block min-w-0 after-${purchase.newStatus}`}>
                     <div className="text-xs text-zinc-300">After</div>
                     <div className="text-base font-bold text-white mt-1 idr-amount">
                       <IDR value={purchase.newFreeCash} />
@@ -203,7 +203,7 @@ export default function Simulator() {
                         type="button"
                         className={`min-h-[48px] rounded-lg border text-sm font-bold flex flex-col items-center justify-center ${
                           months === value
-                            ? "border-[#7f6fb4] bg-[#242136] text-[#c5baf0]"
+                            ? "border-[#3b5845] bg-[#1a2a20] text-[#9cdeb8]"
                             : "border-zinc-700 bg-zinc-950 text-zinc-300"
                         }`}
                         onClick={() => setMonths(value)}

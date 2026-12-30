@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { CircleAlert, TriangleAlert, X } from "lucide-react";
 import { db } from "@/lib/db";
 import type { AccountType } from "@/lib/db";
 import { todayLocalISO } from "@/lib/dates";
@@ -254,7 +254,7 @@ function QuickAddInner({
 
         {confirmDiscard && (
           <div className="mx-5 mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-100 shrink-0" role="alert">
-            <p className="font-medium mb-2">Discard your typed input?</p>
+              <p className="font-medium mb-2 flex items-center gap-2"><TriangleAlert size={16} />Discard your typed input?</p>
             <div className="flex gap-2">
               <button
                 type="button"
@@ -453,7 +453,8 @@ function QuickAddInner({
             )}
 
             {error && (
-              <p className="form-error" role="alert">
+              <p className="form-error flex items-start gap-2" role="alert">
+                <CircleAlert size={16} className="mt-0.5 shrink-0" />
                 {error}
               </p>
             )}

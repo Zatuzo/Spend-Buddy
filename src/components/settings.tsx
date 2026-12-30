@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, HardDrive, ShieldCheck, SlidersHorizontal, Upload, X } from "lucide-react";
+import { CheckCircle2, CircleAlert, Download, HardDrive, Upload, X } from "lucide-react";
 import { db, clearAllData, exportBackupJSON, importBackupJSON, seedDemoData } from "@/lib/db";
 import type { Personality } from "@/lib/db";
 import { Button, Card } from "@/components/ui";
 
-const personalities: { value: Personality; name: string; description: string; sample: string }[] = [
-  { value: "roast", name: "Straight Talk", description: "Direct, candid, and protects your wallet.", sample: "Bestie, the math is mathing. Maybe skip this one." },
-  { value: "honest", name: "Honest Friend", description: "Warm, candid, and on your side.", sample: "You can do this — just make sure the essentials are covered first." },
-  { value: "coach", name: "Calm Coach", description: "Gentle guidance, no judgment.", sample: "Let’s pause and see how this fits your priorities." },
+const personalities: { value: Personality; name: string; description: string }[] = [
+  { value: "roast", name: "Straight Talk", description: "Direct advice that protects your wallet." },
+  { value: "honest", name: "Honest Friend", description: "Warm, practical advice without judgment." },
+  { value: "coach", name: "Calm Coach", description: "Gentle guidance focused on your priorities." },
 ];
 
 type RetryAction = "demo" | "clear" | "export" | "import" | "personality" | null;
@@ -48,7 +48,7 @@ export default function Settings() {
     setBusy(true);
     try {
       await seedDemoData();
-      setMessage("Demo data is ready. Explore around — it all stays on this device.");
+      setMessage("Demo data loaded. Your entries stay on this device.");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not load demo data.");
       setRetryAction("demo");
@@ -151,12 +151,11 @@ export default function Settings() {
         <>
           <div className="settings-grid">
             <Card className="settings-card settings-demo-card">
-              <div className="settings-card-head"><div className="settings-icon settings-icon-amber"><SlidersHorizontal size={18} /></div><div><h2>Demo data</h2></div></div>
+              <div className="settings-card-head"><h2>Demo data</h2></div>
               <p className="settings-description">Try Spend Buddy with sample student finances, or clear everything and start fresh with your own numbers.</p>
               <div className="demo-status">
-                <span className={`demo-indicator ${demoMode ? "demo-on" : ""}`} />
+                {demoMode && <CheckCircle2 size={18} className="demo-status-icon" aria-hidden="true" />}
                 <div><strong>{demoMode ? "Sample data is on" : "Using your own data"}</strong><span>{demoMode ? "Bank Jago, OVO, bills, and more" : "Your data is stored only on this device"}</span></div>
-                <span className={`demo-tag ${demoMode ? "demo-tag-on" : ""}`}>{demoMode ? "ON" : "OFF"}</span>
               </div>
               <div className="demo-controls">
                 <Button type="button" variant={demoMode ? "secondary" : "primary"} disabled={busy || demoMode} onClick={() => void setDemoMode(true)}>
@@ -168,8 +167,8 @@ export default function Settings() {
             </Card>
 
             <Card className="settings-card">
-              <div className="settings-card-head"><div className="settings-icon settings-icon-blue"><ShieldCheck size={18} /></div><div><h2>Your money voice</h2></div></div>
-              <p className="settings-description">Choose how Spend Buddy talks through a purchase. This preference is shared with Consult and saved locally.</p>
+              <div className="settings-card-head"><h2>Consultation tone</h2></div>
+              <p className="settings-description">Choose how purchase advice is worded. This preference is shared with Consult and saved locally.</p>
               <div className="personality-options" role="group" aria-label="Choose your consultation tone">
                 {personalities.map((option) => (
                   <button
@@ -181,8 +180,7 @@ export default function Settings() {
                     disabled={busy}
                   >
                     <span className="personality-radio">{personality === option.value && <i />}</span>
-                    <span className="personality-copy"><strong>{option.name}</strong><small>{option.description}</small><em>“{option.sample}”</em></span>
-                    {personality === option.value && <span className="selected-label">SELECTED</span>}
+                    <span className="personality-copy"><strong>{option.name}</strong><small>{option.description}</small></span>
                   </button>
                 ))}
               </div>
@@ -190,21 +188,21 @@ export default function Settings() {
           </div>
 
           <Card className="backup-card">
-            <div className="backup-heading"><div className="settings-icon settings-icon-green"><HardDrive size={18} /></div><div><h2>Local backup</h2><p>Move your data between devices with a private JSON file.</p></div></div>
+            <div className="backup-heading"><HardDrive size={18} aria-hidden="true" /><div><h2>Local backup</h2><p>Export a JSON file to move your data between devices.</p></div></div>
             <div className="backup-actions">
               <Button type="button" variant="secondary" disabled={busy} onClick={() => void exportBackup()}><Download size={16} /> Export JSON backup</Button>
               <Button type="button" variant="secondary" disabled={busy} onClick={() => fileInput.current?.click()}><Upload size={16} /> Import JSON backup</Button>
               <input ref={fileInput} type="file" accept="application/json,.json" className="visually-hidden" onChange={handleImport} />
             </div>
-            <div className="backup-privacy"><span className="live-dot" /> No account. No cloud. Only a file you control.</div>
+            <div className="backup-privacy">No account or cloud sync. This backup is a file you control.</div>
           </Card>
         </>
       )}
 
-      {message && !clearConfirmOpen && <div className="notice-success" role="status">{message}</div>}
+      {message && !clearConfirmOpen && <div className="notice-success flex items-center gap-2" role="status"><CheckCircle2 size={16} />{message}</div>}
       {error && !clearConfirmOpen && (
         <div className="settings-error" role="alert">
-          <span>{error}</span>
+          <span className="inline-flex items-center gap-2"><CircleAlert size={17} />{error}</span>
           {retryAction && <Button type="button" variant="secondary" disabled={busy} onClick={retry}>Try again</Button>}
         </div>
       )}
@@ -231,10 +229,10 @@ export default function Settings() {
             </button>
           </div>
           <p className="clear-data-description">This removes accounts, bills, debts, goals, transactions, saved warungs, menu items, and preferences from this browser. Export a backup first if you might need these later.</p>
-          {message && <p className="notice-success" role="status">{message}</p>}
+          {message && <p className="notice-success flex items-center gap-2" role="status"><CheckCircle2 size={16} />{message}</p>}
           {error && (
             <div className="settings-error" role="alert">
-              <span>{error}</span>
+              <span className="inline-flex items-center gap-2"><CircleAlert size={17} />{error}</span>
               {retryAction === "export" && <Button type="button" variant="secondary" disabled={busy} onClick={retry}>Retry export</Button>}
             </div>
           )}

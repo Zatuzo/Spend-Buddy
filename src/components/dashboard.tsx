@@ -7,12 +7,13 @@ import {
   Banknote,
   CalendarDays,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  CircleAlert,
   RotateCcw,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   WalletCards,
 } from "lucide-react";
 import { db } from "@/lib/db";
@@ -239,8 +240,8 @@ export default function Dashboard() {
 
       {!ready ? (
         <div className="space-y-3" aria-busy="true" aria-label="Loading Today">
-          <div className="h-36 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
-          <div className="h-28 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
+          <div className="h-36 rounded-xl bg-zinc-900/70 border border-zinc-800" />
+          <div className="h-28 rounded-xl bg-zinc-900/70 border border-zinc-800" />
         </div>
       ) : (
         <div className="space-y-3">
@@ -265,7 +266,7 @@ export default function Dashboard() {
                 How is this worked out? {showFormula ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
               </button>
               {showFormula && (
-                <div className="mt-2 rounded-lg border border-white/10 bg-black/30 p-3 text-sm text-zinc-200 space-y-1.5">
+                <div className="mt-3 border-t border-white/10 pt-3 text-sm text-zinc-200 space-y-1.5">
                   <div className="flex justify-between gap-3"><span>Cash</span><strong className="idr-amount">{formatIDR(health.totalCash)}</strong></div>
                   <div className="flex justify-between gap-3"><span>Minus unpaid bills</span><strong className="idr-amount">−{formatIDR(health.unpaidBillsTotal)}</strong></div>
                   <div className="flex justify-between gap-3"><span>Minus monthly debt</span><strong className="idr-amount">−{formatIDR(health.monthlyDebtTotal)}</strong></div>
@@ -274,13 +275,11 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-            <div className="health-orbit orbit-one" />
-            <div className="health-orbit orbit-two" />
           </section>
 
           {undoRecord && (
             <div className="notice-success flex items-center justify-between gap-3" role="status" aria-live="polite">
-              <span className="text-sm">{undoRecord.label}</span>
+              <span className="inline-flex items-center gap-2 text-sm"><CheckCircle2 size={16} />{undoRecord.label}</span>
               <button
                 type="button"
                 onClick={() => void handleUndo()}
@@ -291,7 +290,7 @@ export default function Dashboard() {
             </div>
           )}
 
-          {actionError && <p className="notice-error" role="alert">{actionError}</p>}
+          {actionError && <p className="notice-error flex items-start gap-2" role="alert"><CircleAlert size={17} className="mt-0.5 shrink-0" />{actionError}</p>}
 
           <Card className="p-4">
             <div className="flex items-center justify-between gap-2 mb-2">
@@ -369,7 +368,7 @@ export default function Dashboard() {
             href="/consult"
             className="button button-secondary w-full min-h-[46px] text-sm font-semibold"
           >
-            <Sparkles size={16} /> Check a purchase
+            Check a purchase
           </Link>
 
           <Card className="p-4">
