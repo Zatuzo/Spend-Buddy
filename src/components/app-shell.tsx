@@ -88,7 +88,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <header className="topbar">
           <div className="mobile-brand"><span className="brand-mark"><WalletCards size={18} /></span> spend<span className="brand-light">buddy</span></div>
           <div className="topbar-location"><span className="live-dot" /> LOCAL MODE</div>
-          <Link href="/settings" className="avatar-link" aria-label="Open settings">Z</Link>
+          <Link href="/settings" className="avatar-link" aria-label="Open settings">
+            <span className="avatar-badge" aria-hidden="true">Z</span>
+          </Link>
         </header>
         <main className="page-content">
           {initError && <div className="notice-error" role="alert">Local data could not be initialized: {initError}</div>}

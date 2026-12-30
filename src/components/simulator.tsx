@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDownRight, ArrowRight, CircleCheck, CircleDollarSign, Gauge, Sparkles, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, CircleCheck, CircleDollarSign, Gauge, TriangleAlert } from "lucide-react";
 import { db } from "@/lib/db";
 import { computeFinancialHealth, simulateInstallmentDebt, simulatePurchaseAffordability } from "@/lib/finance";
 import { formatIDR } from "@/lib/format";
 import { useCurrentDate } from "@/lib/use-current-date";
-import { Card, PageHeading, StatusBadge } from "@/components/ui";
+import { Card, IDR, MoneyTextInput, RouteSwitch, StatusBadge } from "@/components/ui";
 
 export default function Simulator() {
   const accounts = useLiveQuery(() => db.accounts.toArray(), []);
@@ -40,77 +40,246 @@ export default function Simulator() {
 
   return (
     <>
-      <PageHeading eyebrow="THINK IT THROUGH" title="The money lab." description="A little clarity before you commit. No pressure, just the numbers." />
-      {loading ? <div className="loading-card">Loading your numbers…</div> : <>
-        <div className="simulator-tabs" role="tablist" aria-label="Simulator mode">
-          <button role="tab" aria-selected={tab === "purchase"} className={tab === "purchase" ? "selected" : ""} onClick={() => setTab("purchase")}><CircleDollarSign size={17} /> One-time purchase</button>
-          <button role="tab" aria-selected={tab === "installment"} className={tab === "installment" ? "selected" : ""} onClick={() => setTab("installment")}><Gauge size={17} /> Installment plan</button>
-        </div>
+      <RouteSwitch
+        ariaLabel="Check section"
+        activeHref="/simulator"
+        items={[
+          { href: "/simulator", label: "Quick math" },
+          { href: "/consult", label: "Ask Buddy" },
+        ]}
+      />
+      <h1 className="text-2xl font-bold tracking-tight text-white mb-3">Quick math</h1>
 
-        {tab === "purchase" ? (
-          <div className="simulator-layout">
-            <Card className="sim-input-card">
-              <div className="sim-card-heading"><div className="sim-icon sim-icon-mint"><Sparkles size={18} /></div><div><div className="eyebrow">BEFORE YOU BUY</div><h2>Can I afford this?</h2></div></div>
-              <p className="sim-explainer">See what a purchase does to the rest of your month. Try a number — nothing is saved.</p>
-              <label className="form-label">What are you thinking of buying?
-                <input value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="e.g. New headphones" />
-              </label>
-              <label className="form-label">How much?
-                <div className="money-input"><span>Rp</span><input type="number" min="0" inputMode="numeric" value={amount} onChange={(event) => setAmount(event.target.value)} /></div>
-              </label>
-              <div className="quick-amounts"><span>QUICK TRY</span>{[50_000, 150_000, 500_000].map((value) => <button key={value} onClick={() => setAmount(String(value))}>{formatIDR(value)}</button>)}</div>
-              <div className="privacy-hint"><span className="live-dot" /> Just a simulation. Your data never leaves this device.</div>
-            </Card>
-            <Card className="sim-result-card">
-              <div className="sim-result-heading"><div><div className="eyebrow">YOUR MONEY PICTURE</div><h2>{itemName ? `If you buy ${itemName}…` : "Here’s the impact"}</h2></div><StatusBadge status={purchase.newStatus} /></div>
-              <div className="sim-comparison">
-                <div className="comparison-block"><span>BEFORE · FREE CASH</span><strong>{formatIDR(health.freeCash)}</strong><div className="comparison-sub"><span>Daily spend</span><b>{formatIDR(health.safeDailyAllowance)}</b></div></div>
-                <div className="comparison-arrow"><ArrowRight size={17} /></div>
-                <div className={`comparison-block after-${purchase.newStatus}`}><span>AFTER · FREE CASH</span><strong>{formatIDR(purchase.newFreeCash)}</strong><div className="comparison-sub"><span>Daily spend</span><b>{formatIDR(purchase.newSafeDailyAllowance)}</b></div></div>
-              </div>
-              <div className={`sim-callout callout-${purchase.newStatus}`}>
-                {purchase.newStatus === "green" ? <CircleCheck size={18} /> : <TriangleAlert size={18} />}
-                <div><strong>{purchase.newStatus === "green" ? "This looks manageable." : purchase.newStatus === "yellow" ? "This would make things tighter." : "This would put your budget under pressure."}</strong><span>{purchase.newStatus === "green" ? "You’d still have a comfortable daily buffer." : "Consider waiting until your next income arrives."}</span></div>
-              </div>
-              <div className="opportunity-section">
-                <div className="opportunity-heading"><span><ArrowDownRight size={15} /> GOAL TRADE-OFF</span><small>At the current saving pace</small></div>
-                {(goals ?? []).length ? (goals ?? []).map((goal, index) => <div className="opportunity-row" key={goal.id}><span className="goal-small-mark">{index === 0 ? "◉" : "○"}</span><span>{goal.name}</span><strong>{purchase.opportunityCostDays[index]?.days ?? 0} days later</strong></div>) : <p className="muted-small">Add a goal to see what this purchase might delay.</p>}
-              </div>
-              <p className="disclaimer">A helpful estimate, not a financial rule. You know your real priorities best.</p>
-            </Card>
+      {loading ? (
+        <div className="space-y-3" aria-busy="true">
+          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
+          <div className="h-44 rounded-xl bg-zinc-900/70 border border-zinc-800 animate-pulse" />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-1 rounded-xl border border-zinc-800 bg-[#111419] p-1" role="tablist" aria-label="Simulator mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "purchase"}
+              className={`min-h-[44px] rounded-lg px-3 text-sm font-semibold flex items-center justify-center gap-2 ${
+                tab === "purchase" ? "bg-[#252a31] text-white" : "text-zinc-400"
+              }`}
+              onClick={() => setTab("purchase")}
+            >
+              <CircleDollarSign size={16} /> One-time
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === "installment"}
+              className={`min-h-[44px] rounded-lg px-3 text-sm font-semibold flex items-center justify-center gap-2 ${
+                tab === "installment" ? "bg-[#252a31] text-white" : "text-zinc-400"
+              }`}
+              onClick={() => setTab("installment")}
+            >
+              <Gauge size={16} /> Installment
+            </button>
           </div>
-        ) : (
-          <div className="debt-simulator-layout">
-            <Card className="sim-input-card">
-              <div className="sim-card-heading"><div className="sim-icon sim-icon-lilac"><Gauge size={18} /></div><div><div className="eyebrow">PLAN AHEAD</div><h2>Model an installment</h2></div></div>
-              <p className="sim-explainer">Preview the monthly load before you say yes. Interest is an optional monthly rate.</p>
-              <label className="form-label">Total price
-                <div className="money-input"><span>Rp</span><input type="number" min="1" value={totalAmount} onChange={(event) => setTotalAmount(event.target.value)} /></div>
-              </label>
-              <label className="form-label">Tenor</label>
-              <div className="tenor-picker">{[3, 6, 12].map((value) => <button key={value} className={months === value ? "active" : ""} onClick={() => setMonths(value)}>{value}<small>months</small></button>)}</div>
-              <label className="form-label">Monthly interest rate <span className="optional-label">OPTIONAL</span>
-                <div className="percent-input"><input type="number" min="0" step="0.1" value={interest} onChange={(event) => setInterest(event.target.value)} /><span>% / month</span></div>
-              </label>
-              <div className="privacy-hint"><span className="live-dot" /> Estimate only — your actual lender terms may vary.</div>
-            </Card>
-            <Card className="projection-card">
-              <div className="sim-result-heading"><div><div className="eyebrow">MONTH-BY-MONTH PREVIEW</div><h2>Your projected commitment</h2></div><span className="projection-tenor">{months} MONTHS</span></div>
-              <div className="projection-summary">
-                <div><span>EST. MONTHLY PAYMENT</span><strong>{formatIDR(projection[0]?.monthlyPayment ?? 0)}</strong></div>
-                <div><span>WITH CURRENT DEBT</span><strong>{formatIDR(projection[0]?.totalMonthlyDebtBurden ?? 0)}</strong></div>
-                <div><span>BUFFER AFTER PAYMENT</span><strong className={health.freeCash - (projection[0]?.totalMonthlyDebtBurden ?? 0) < 0 ? "text-rose" : ""}>{formatIDR(projection[0]?.remainingCashBuffer ?? health.freeCash)}</strong></div>
-              </div>
-              <div className="projection-table-wrap">
-                <table className="projection-table"><thead><tr><th>MONTH</th><th>NEW PAYMENT</th><th>TOTAL DEBT / MO</th><th>CASH BUFFER*</th></tr></thead>
-                  <tbody>{projection.map((row) => <tr key={row.month}><td>Month {row.month}</td><td>{formatIDR(row.monthlyPayment)}</td><td>{formatIDR(row.totalMonthlyDebtBurden)}</td><td className={row.remainingCashBuffer < 0 ? "text-rose" : ""}>{formatIDR(row.remainingCashBuffer)}</td></tr>)}</tbody>
-                </table>
-              </div>
-              <div className="projection-note"><span>*</span> Buffer subtracts this installment and your current monthly debt from today’s free cash. It’s a comparison, not a cash-flow forecast.</div>
-            </Card>
-          </div>
-        )}
-      </>}
+
+          {tab === "purchase" ? (
+            <div className="space-y-4">
+              <Card className="p-4 space-y-3.5">
+                <label className="block space-y-1.5 text-sm font-medium text-zinc-200">
+                  <span>What are you thinking of buying?</span>
+                  <input
+                    value={itemName}
+                    onChange={(event) => setItemName(event.target.value)}
+                    placeholder="e.g. New headphones"
+                    className="w-full min-h-[44px] rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-base text-white"
+                  />
+                </label>
+
+                <label className="block space-y-1.5 text-sm font-medium text-zinc-200">
+                  <span>How much?</span>
+                  <div className="money-input min-h-[46px]">
+                    <span>Rp</span>
+                    <MoneyTextInput value={amount} onValueChange={setAmount} placeholder="250.000" />
+                  </div>
+                </label>
+
+                <div className="flex flex-wrap gap-2">
+                  {[50_000, 150_000, 500_000].map((value) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setAmount(String(value))}
+                      className="min-h-[44px] rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-xs font-semibold text-zinc-200 hover:border-zinc-500"
+                    >
+                      {formatIDR(value)}
+                    </button>
+                  ))}
+                </div>
+              </Card>
+
+              <Card className="p-4 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-white">
+                    {itemName ? `If you buy ${itemName}` : "Impact"}
+                  </h2>
+                  <StatusBadge status={purchase.newStatus} />
+                </div>
+
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3 min-w-0">
+                    <div className="text-xs text-zinc-400">Before</div>
+                    <div className="text-base font-bold text-white mt-1 idr-amount">
+                      <IDR value={health.freeCash} />
+                    </div>
+                    <div className="text-xs text-zinc-400 mt-1">{formatIDR(health.safeDailyAllowance)}/day</div>
+                  </div>
+
+                  <div className="grid place-items-center text-zinc-400">
+                    <ArrowRight size={16} />
+                  </div>
+
+                  <div className={`rounded-xl border p-3 min-w-0 after-${purchase.newStatus}`}>
+                    <div className="text-xs text-zinc-300">After</div>
+                    <div className="text-base font-bold text-white mt-1 idr-amount">
+                      <IDR value={purchase.newFreeCash} />
+                    </div>
+                    <div className="text-xs text-zinc-300 mt-1">{formatIDR(purchase.newSafeDailyAllowance)}/day</div>
+                  </div>
+                </div>
+
+                <div className={`sim-callout callout-${purchase.newStatus} !mt-0`}>
+                  {purchase.newStatus === "green" ? <CircleCheck size={18} className="shrink-0" /> : <TriangleAlert size={18} className="shrink-0" />}
+                  <div>
+                    <strong className="text-sm">
+                      {purchase.newStatus === "green"
+                        ? "Manageable"
+                        : purchase.newStatus === "yellow"
+                          ? "Tighter budget"
+                          : "Under pressure"}
+                    </strong>
+                    <span className="text-xs">
+                      {purchase.newStatus === "green"
+                        ? "You’d still have a comfortable daily buffer."
+                        : "Consider waiting until your next income arrives."}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-zinc-800 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-zinc-300">
+                    <span className="inline-flex items-center gap-1.5"><ArrowDownRight size={14} /> Goal delay</span>
+                    <span className="text-zinc-400 font-normal">At current saving pace</span>
+                  </div>
+                  {(goals ?? []).length ? (
+                    (goals ?? []).map((goal, index) => (
+                      <div className="flex items-center justify-between text-sm py-1 border-t border-zinc-800/70" key={goal.id}>
+                        <span className="text-zinc-200">{goal.name}</span>
+                        <strong className="text-amber-300">{purchase.opportunityCostDays[index]?.days ?? 0} days later</strong>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-zinc-400">Add a goal to see potential delays.</p>
+                  )}
+                </div>
+              </Card>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Card className="p-4 space-y-3.5">
+                <label className="block space-y-1.5 text-sm font-medium text-zinc-200">
+                  <span>Total price</span>
+                  <div className="money-input min-h-[46px]">
+                    <span>Rp</span>
+                    <MoneyTextInput value={totalAmount} onValueChange={setTotalAmount} placeholder="2.400.000" />
+                  </div>
+                </label>
+
+                <div className="space-y-1.5">
+                  <span className="block text-sm font-medium text-zinc-200">Tenor</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[3, 6, 12].map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={`min-h-[48px] rounded-lg border text-sm font-bold flex flex-col items-center justify-center ${
+                          months === value
+                            ? "border-[#7f6fb4] bg-[#242136] text-[#c5baf0]"
+                            : "border-zinc-700 bg-zinc-950 text-zinc-300"
+                        }`}
+                        onClick={() => setMonths(value)}
+                      >
+                        {value} <span className="text-[11px] font-normal text-zinc-400">months</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="block space-y-1.5 text-sm font-medium text-zinc-200">
+                  <span>Monthly interest rate (optional)</span>
+                  <div className="percent-input min-h-[44px]">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.1"
+                      value={interest}
+                      onChange={(event) => setInterest(event.target.value)}
+                    />
+                    <span>% / month</span>
+                  </div>
+                </label>
+              </Card>
+
+              <Card className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-semibold text-white">Monthly preview</h2>
+                  <span className="projection-tenor">{months} MONTHS</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 py-3 border-y border-zinc-800">
+                  <div>
+                    <div className="text-xs text-zinc-400">Est. monthly payment</div>
+                    <strong className="text-sm text-white idr-amount"><IDR value={projection[0]?.monthlyPayment ?? 0} /></strong>
+                  </div>
+                  <div>
+                    <div className="text-xs text-zinc-400">With current debt</div>
+                    <strong className="text-sm text-white idr-amount"><IDR value={projection[0]?.totalMonthlyDebtBurden ?? 0} /></strong>
+                  </div>
+                  <div className="col-span-2">
+                    <div className="text-xs text-zinc-400">Buffer after payment</div>
+                    <strong className={`text-sm idr-amount ${health.freeCash - (projection[0]?.totalMonthlyDebtBurden ?? 0) < 0 ? "text-rose-400" : "text-white"}`}>
+                      <IDR value={projection[0]?.remainingCashBuffer ?? health.freeCash} />
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="projection-table-wrap">
+                  <table className="projection-table">
+                    <thead>
+                      <tr>
+                        <th>MONTH</th>
+                        <th>NEW PAYMENT</th>
+                        <th>TOTAL DEBT / MO</th>
+                        <th>BUFFER</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {projection.map((row) => (
+                        <tr key={row.month}>
+                          <td>Month {row.month}</td>
+                          <td>{formatIDR(row.monthlyPayment)}</td>
+                          <td>{formatIDR(row.totalMonthlyDebtBurden)}</td>
+                          <td className={row.remainingCashBuffer < 0 ? "text-rose" : ""}>{formatIDR(row.remainingCashBuffer)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

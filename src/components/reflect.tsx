@@ -1,27 +1,16 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { AlertTriangle, CheckCircle2, Flame, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Volume2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ShieldCheck, Sparkles, TrendingDown, TrendingUp, Volume2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { db, type Personality } from "@/lib/db";
-import { computeWeeklySummary, type WeeklySummary } from "@/lib/finance";
+import { computeFinancialHealth, computeWeeklySummary } from "@/lib/finance";
 import { formatCount, formatIDR, formatShortDate } from "@/lib/format";
 import { useCurrentDate } from "@/lib/use-current-date";
-import { Button, IDR, PageHeading } from "@/components/ui";
+import { useOnlineStatus } from "@/lib/use-online";
+import { Button, Card, IDR, RouteSwitch } from "@/components/ui";
+import QuickAdd from "@/components/quick-add";
 import type { ReflectResponsePayload } from "@/app/api/reflect/route";
-
-const emptySummary: WeeklySummary = {
-  totalSpent: 0,
-  totalIncome: 0,
-  netCashflow: 0,
-  previousTotalSpent: 0,
-  spentChangePercent: null,
-  topCategories: [],
-  topDays: [],
-  biggestExpense: null,
-  cooldownStats: { skippedCount: 0, skippedSavedTotal: 0, boughtCount: 0 },
-  recurringTriggers: [],
-};
 
 const personalityOptions: { value: Personality; label: string }[] = [
   { value: "roast", label: "Straight Talk" },
@@ -31,23 +20,44 @@ const personalityOptions: { value: Personality; label: string }[] = [
 
 export default function ReflectView() {
   const today = useCurrentDate();
-  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
-  const cooldowns = useLiveQuery(() => db.cooldowns.toArray(), [], []);
-  const settings = useLiveQuery(() => db.settings.toArray(), [], []);
-
-  const personality = (settings.find((s) => s.key === "activePersonality")?.value as Personality | undefined) ?? "honest";
-
-  const weekly = useMemo(
-    () => (today ? computeWeeklySummary(transactions, cooldowns, today) : emptySummary),
-    [transactions, cooldowns, today],
-  );
-
+  const transactions = useLiveQuery(() => db.transactions.toArray(), []);
+  const cooldowns = useLiveQuery(() => db.cooldowns.toArray(), []);
+  const settings = useLiveQuery(() => db.settings.toArray(), []);
+  const accounts = useLiveQuery(() => db.accounts.toArray(), []);
+  const bills = useLiveQuery(() => db.bills.toArray(), []);
+  const debts = useLiveQuery(() => db.debts.toArray(), []);
+  const income = useLiveQuery(() => db.incomeSchedule.toArray(), []);
+  const online = useOnlineStatus();
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
   const [reflection, setReflection] = useState<ReflectResponsePayload | null>(null);
+  const [adding, setAdding] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
+
+  const personality = (settings?.find((setting) => setting.key === "activePersonality")?.value ?? "honest") as Personality;
+  const loading = today === null || transactions === undefined || cooldowns === undefined ||
+    settings === undefined || accounts === undefined || bills === undefined || debts === undefined ||
+    income === undefined;
+  const weekly = useMemo(
+    () => computeWeeklySummary(transactions ?? [], cooldowns ?? [], today ?? new Date(2000, 0, 1)),
+    [transactions, cooldowns, today],
+  );
+  const health = useMemo(
+    () => computeFinancialHealth(
+      accounts ?? [],
+      bills ?? [],
+      debts ?? [],
+      transactions ?? [],
+      income ?? [],
+      today ?? new Date(2000, 0, 1),
+    ),
+    [accounts, bills, debts, transactions, income, today],
+  );
 
   useEffect(() => {
     return () => {
+      requestRef.current?.abort();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -55,16 +65,31 @@ export default function ReflectView() {
   }, []);
 
   async function handlePersonalityChange(next: Personality) {
-    await db.settings.put({ id: "activePersonality", key: "activePersonality", value: next });
+    setErrorMessage("");
+    setStatusMessage("");
+    try {
+      await db.settings.put({ id: "activePersonality", key: "activePersonality", value: next });
+      setStatusMessage("Reflection tone saved.");
+    } catch (caught) {
+      setErrorMessage(caught instanceof Error ? caught.message : "Could not save the reflection tone.");
+    }
   }
 
   async function handleGenerateReflection() {
+    if (!online) {
+      setErrorMessage("Connect to the internet to generate an AI reflection. Your local summary is still available.");
+      return;
+    }
+    const controller = new AbortController();
+    requestRef.current = controller;
     setIsGenerating(true);
     setErrorMessage("");
+    setStatusMessage("");
     try {
       const response = await fetch("/api/reflect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           totalSpent: weekly.totalSpent,
           totalIncome: weekly.totalIncome,
@@ -86,11 +111,23 @@ export default function ReflectView() {
         return;
       }
       setReflection(data as ReflectResponsePayload);
-    } catch {
-      setErrorMessage("Network error while generating reflection. Please try again.");
+      setStatusMessage("Weekly reflection ready.");
+    } catch (caught) {
+      if (controller.signal.aborted) {
+        setStatusMessage("Reflection generation cancelled. Your local summary is still available.");
+      } else {
+        setErrorMessage(caught instanceof Error ? caught.message : "Network error while generating reflection. Try again.");
+      }
     } finally {
-      setIsGenerating(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsGenerating(false);
+      }
     }
+  }
+
+  function cancelReflection() {
+    requestRef.current?.abort();
   }
 
   function handleSpeakReply(text: string) {
@@ -102,209 +139,187 @@ export default function ReflectView() {
   }
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        eyebrow="LAST 7 DAYS"
-        title="Weekly Reflection"
-        description="Spending patterns, allowance vs. spending, and cooldown wins — computed locally."
-        action={
-          weekly.spentChangePercent !== null ? (
-            <div
-              className={`rounded-full px-3.5 py-1 text-xs font-medium flex items-center gap-1.5 border ${
-                weekly.spentChangePercent <= 0
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                  : "border-rose-500/30 bg-rose-500/10 text-rose-300"
-              }`}
-            >
-              {weekly.spentChangePercent <= 0 ? <TrendingDown size={14} /> : <TrendingUp size={14} />}
-              {weekly.spentChangePercent > 0 ? `+${weekly.spentChangePercent}%` : `${weekly.spentChangePercent}%`} vs prior 7d
-            </div>
-          ) : undefined
-        }
+    <div className="activity-page">
+      <RouteSwitch
+        ariaLabel="Activity section"
+        activeHref="/reflect"
+        items={[
+          { href: "/history", label: "History" },
+          { href: "/reflect", label: "Reflect" },
+        ]}
       />
+      <header className="activity-page-heading"><h1>Reflect</h1></header>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="text-xs text-zinc-400">7-Day Spending</div>
-          <div className="mt-1 text-xl font-bold text-white"><IDR value={weekly.totalSpent} /></div>
-        </div>
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="text-xs text-zinc-400">7-Day Allowance &amp; Income</div>
-          <div className="mt-1 text-xl font-bold text-emerald-400"><IDR value={weekly.totalIncome} /></div>
-        </div>
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="text-xs text-zinc-400">Net Cashflow</div>
-          <div className={`mt-1 text-xl font-bold ${weekly.netCashflow >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
-            {weekly.netCashflow >= 0 ? "+" : ""}
-            <IDR value={weekly.netCashflow} />
+      {loading ? (
+        <div className="reflect-loading" role="status" aria-label="Loading weekly reflection">
+          <span className="skeleton-bar skeleton-heading" />
+          <div className="reflect-skeleton-grid">
+            <span className="skeleton-bar" />
+            <span className="skeleton-bar" />
+            <span className="skeleton-bar" />
+            <span className="skeleton-bar" />
           </div>
+          <span className="skeleton-bar skeleton-panel" />
+          <span className="skeleton-bar skeleton-panel" />
+          <span className="sr-only">Loading your local activity summary…</span>
         </div>
-        {weekly.cooldownStats.skippedSavedTotal > 0 && (
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-            <div className="text-xs text-emerald-300 flex items-center gap-1">
-              <ShieldCheck size={14} />
-              Saved via Skipped Cooldowns
+      ) : (
+        <>
+          <Card className="reflect-summary-card">
+            <div className="reflect-summary-heading">
+              <div><span className="eyebrow">LAST 7 DAYS</span><h2>Your money, this week</h2></div>
+              {weekly.spentChangePercent !== null && (
+                <span className={`reflect-spending-change ${weekly.spentChangePercent <= 0 ? "change-down" : "change-up"}`}>
+                  {weekly.spentChangePercent <= 0 ? <TrendingDown size={15} /> : <TrendingUp size={15} />}
+                  {weekly.spentChangePercent > 0 ? `+${weekly.spentChangePercent}%` : `${weekly.spentChangePercent}%`} vs prior week
+                </span>
+              )}
             </div>
-            <div className="mt-1 text-xl font-bold text-white"><IDR value={weekly.cooldownStats.skippedSavedTotal} /></div>
-            <div className="text-xs text-emerald-200/80">{formatCount(weekly.cooldownStats.skippedCount, "decision")}</div>
-          </div>
-        )}
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white">Spending by Category (7 Days)</h2>
-          {weekly.topCategories.length === 0 ? (
-            <p className="text-sm text-zinc-500">No expenses recorded in the last 7 days.</p>
-          ) : (
-            <div className="space-y-3">
-              {weekly.topCategories.map((cat) => (
-                <div key={cat.category} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-zinc-200">
-                      {cat.category} <span className="text-zinc-500">({cat.count}x)</span>
-                    </span>
-                    <span className="text-zinc-300">
-                      {formatIDR(cat.total)} <span className="text-zinc-500">({cat.share}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
-                    <div
-                      className="h-full rounded-full bg-emerald-500 transition-all"
-                      style={{ width: `${Math.min(100, Math.max(4, cat.share))}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
-          <h2 className="text-base font-semibold text-white">Biggest Expense &amp; Patterns</h2>
-          {weekly.biggestExpense ? (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-4">
-              <div className="text-xs uppercase tracking-wider text-zinc-500">Biggest Single Expense</div>
-              <div className="mt-1 flex items-baseline justify-between gap-2">
-                <span className="font-semibold text-white">{weekly.biggestExpense.title}</span>
-                <span className="font-bold text-rose-400"><IDR value={weekly.biggestExpense.amount} /></span>
-              </div>
-              <div className="mt-1 text-xs text-zinc-400">
-                {weekly.biggestExpense.category} • {formatShortDate(weekly.biggestExpense.date)}
+            <div className="reflect-summary-metrics">
+              <div><span>SPENT</span><strong><IDR value={weekly.totalSpent} /></strong></div>
+              <div><span>SAFE PER DAY</span><strong><IDR value={health.safeDailyAllowance} /></strong></div>
+              <div><span>INCOME</span><strong className="text-green"><IDR value={weekly.totalIncome} /></strong></div>
+              <div>
+                <span>NET</span>
+                <strong className={weekly.netCashflow < 0 ? "text-rose" : "text-green"}>
+                  <IDR value={weekly.netCashflow} />
+                </strong>
               </div>
             </div>
-          ) : (
-            <p className="text-sm text-zinc-500">No expenses logged this week yet.</p>
-          )}
-
-          <div className="space-y-2">
-            <div className="text-xs font-medium text-zinc-400">Detected Spending Patterns</div>
-            {weekly.recurringTriggers.length === 0 ? (
-              <p className="text-xs text-zinc-500">No strong spending patterns detected yet.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {weekly.recurringTriggers.map((trigger) => (
-                  <span
-                    key={trigger}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs text-amber-200"
-                  >
-                    <AlertTriangle size={12} />
-                    {trigger}
-                  </span>
-                ))}
+            {weekly.cooldownStats.skippedSavedTotal > 0 && (
+              <div className="reflect-cooldown-savings">
+                <ShieldCheck size={17} aria-hidden="true" />
+                <span>Saved by pausing</span>
+                <strong><IDR value={weekly.cooldownStats.skippedSavedTotal} /></strong>
+                <small>{formatCount(weekly.cooldownStats.skippedCount, "decision")}</small>
               </div>
             )}
-          </div>
-        </div>
-      </section>
+          </Card>
 
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-white flex items-center gap-2">
-              <Flame className="text-amber-400" size={18} />
-              AI Weekly Reflection
-            </h2>
-            <p className="text-xs text-zinc-400">
-              Only aggregated category totals and counts are sent — never raw transaction titles or account names.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {personalityOptions.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => handlePersonalityChange(option.value)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                  personality === option.value
-                    ? "bg-emerald-500 text-zinc-950"
-                    : "bg-zinc-950 text-zinc-300 border border-zinc-800 hover:bg-zinc-800"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          onClick={handleGenerateReflection}
-          disabled={isGenerating}
-          variant="primary"
-        >
-          <Sparkles size={16} />
-          {isGenerating ? "Generating Reflection..." : "Generate Weekly Reflection"}
-        </Button>
-
-        {errorMessage && (
-          <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            {errorMessage}
-          </div>
-        )}
-
-        {reflection && (
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <h3 className="text-lg font-bold text-white">{reflection.headline}</h3>
-              <button
-                type="button"
-                onClick={() => handleSpeakReply(reflection.spokenReply)}
-                className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 flex items-center gap-1.5"
-              >
-                <Volume2 size={14} />
-                Speak Reply
-              </button>
-            </div>
-            <p className="text-sm text-zinc-200 leading-relaxed">{reflection.summary}</p>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-amber-300">Observed Patterns</div>
-                <ul className="space-y-1.5 text-sm text-zinc-300">
-                  {reflection.triggers.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <AlertTriangle size={14} className="text-amber-400 shrink-0 mt-1" />
-                      <span>{item}</span>
-                    </li>
+          <section className="reflect-detail-grid">
+            <Card className="reflect-detail-card">
+              <h2>Spending by category</h2>
+              {weekly.topCategories.length === 0 ? (
+                <div className="reflect-empty">
+                  <p>No spending recorded this week yet.</p>
+                  <Button type="button" variant="secondary" onClick={() => setAdding(true)}>Add transaction</Button>
+                </div>
+              ) : (
+                <div className="reflect-category-list">
+                  {weekly.topCategories.map((category) => (
+                    <div className="reflect-category" key={category.category}>
+                      <div className="reflect-category-label">
+                        <span>{category.category} <small>({category.count}×)</small></span>
+                        <span>{formatIDR(category.total)} <small>({category.share}%)</small></span>
+                      </div>
+                      <div className="reflect-category-track">
+                        <div style={{ width: `${Math.min(100, Math.max(4, category.share))}%` }} />
+                      </div>
+                    </div>
                   ))}
-                </ul>
+                </div>
+              )}
+            </Card>
+
+            <Card className="reflect-detail-card">
+              <h2>Biggest expense &amp; patterns</h2>
+              {weekly.biggestExpense ? (
+                <div className="reflect-biggest-expense">
+                  <span>Biggest single expense</span>
+                  <strong>{weekly.biggestExpense.title}</strong>
+                  <b><IDR value={weekly.biggestExpense.amount} /></b>
+                  <small>{weekly.biggestExpense.category} · {formatShortDate(weekly.biggestExpense.date)}</small>
+                </div>
+              ) : (
+                <p className="reflect-empty-copy">No expenses recorded this week.</p>
+              )}
+              <div className="reflect-patterns">
+                <h3>Patterns</h3>
+                {weekly.recurringTriggers.length === 0 ? (
+                  <p className="reflect-empty-copy">No recurring patterns detected yet.</p>
+                ) : (
+                  <div className="reflect-pattern-pills">
+                    {weekly.recurringTriggers.map((trigger) => <span key={trigger}>{trigger}</span>)}
+                  </div>
+                )}
               </div>
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Next Week Actions</div>
-                <ul className="space-y-1.5 text-sm text-zinc-300">
-                  {reflection.nextWeekActions.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-1" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+            </Card>
+          </section>
+
+          <Card className="reflect-ai-card">
+            <div className="reflect-ai-heading">
+              <div>
+                <h2><Sparkles size={18} aria-hidden="true" /> Weekly reflection</h2>
+                <p>Only aggregated category totals and counts are sent—never raw transaction titles or account names.</p>
+              </div>
+              <div className="reflect-tone-options" role="group" aria-label="Reflection tone">
+                {personalityOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => void handlePersonalityChange(option.value)}
+                    className={personality === option.value ? "selected" : ""}
+                    aria-pressed={personality === option.value}
+                  >
+                    {option.label}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        )}
-      </section>
+
+            <div className="reflect-ai-actions">
+              {isGenerating ? (
+                <>
+                  <div className="reflect-ai-progress" role="status" aria-live="polite">
+                    <span className="button-spinner" /> Generating your weekly reflection…
+                  </div>
+                  <Button type="button" variant="secondary" onClick={cancelReflection}>Cancel</Button>
+                </>
+              ) : (
+                <Button
+                  type="button"
+                  className="reflect-generate-button"
+                  onClick={() => void handleGenerateReflection()}
+                  disabled={!online}
+                >
+                  <Sparkles size={16} />
+                  {online ? (errorMessage ? "Try again" : "Generate reflection") : "Needs internet"}
+                </Button>
+              )}
+            </div>
+            {!online && <p className="reflect-offline-note" role="status">AI reflections need internet. Your local summary still works offline.</p>}
+            {errorMessage && <p className="notice-error" role="alert">{errorMessage}</p>}
+            {statusMessage && <p className="reflect-status-message" role="status">{statusMessage}</p>}
+
+            {reflection && (
+              <div className="reflect-result" aria-live="polite">
+                <div className="reflect-result-heading">
+                  <h3>{reflection.headline}</h3>
+                  <Button type="button" variant="secondary" onClick={() => handleSpeakReply(reflection.spokenReply)}>
+                    <Volume2 size={16} /> Speak
+                  </Button>
+                </div>
+                <p>{reflection.summary}</p>
+                <div className="reflect-result-columns">
+                  <div>
+                    <h4>Observed patterns</h4>
+                    {reflection.triggers.length ? (
+                      <ul>{reflection.triggers.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul>
+                    ) : <p>No patterns to share yet.</p>}
+                  </div>
+                  <div>
+                    <h4>Next week</h4>
+                    {reflection.nextWeekActions.length ? (
+                      <ul>{reflection.nextWeekActions.map((item, index) => <li key={`${item}-${index}`}><CheckCircle2 size={15} />{item}</li>)}</ul>
+                    ) : <p>No suggested actions yet.</p>}
+                  </div>
+                </div>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+      <QuickAdd type={adding ? "transaction" : null} onClose={() => setAdding(false)} />
     </div>
   );
 }

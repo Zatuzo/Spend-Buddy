@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
 import type { HealthStatus } from "@/lib/finance";
@@ -105,4 +106,32 @@ export function ProgressBar({ value, status = "green" }: { value: number; status
 
 export function EmptyState({ title, body }: { title: string; body: string }) {
   return <div className="empty-state"><div className="empty-icon">✳</div><strong>{title}</strong><p>{body}</p></div>;
+}
+
+export function RouteSwitch({
+  ariaLabel,
+  items,
+  activeHref,
+}: {
+  ariaLabel: string;
+  items: { href: string; label: string }[];
+  activeHref: string;
+}) {
+  return (
+    <nav className="route-switch" aria-label={ariaLabel}>
+      {items.map((item) => {
+        const active = activeHref === item.href;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`route-switch-link ${active ? "active" : ""}`}
+            aria-current={active ? "page" : undefined}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 }
